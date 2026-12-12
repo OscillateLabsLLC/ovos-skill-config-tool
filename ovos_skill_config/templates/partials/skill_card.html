@@ -13,6 +13,19 @@
         <button type="submit" class="undo-btn" title="Undo Single Last Change (per skill)"{% if not skill.has_undo %} disabled{% endif %}>{{ ui.icon("undo", 14) }} Undo Change</button>
       </form>
     </div>
+    {% for section in skill.sections %}
+    <section class="meta-section">
+      {% if section.name %}<h3 class="meta-section-title">{{ section.name }}</h3>{% endif %}
+      {% for field in section.fields %}
+      <div class="settings-entry">
+        {{ ui.render_meta_field(skill.id, field) }}
+      </div>
+      {% endfor %}
+    </section>
+    {% endfor %}
+    {% if skill.sections and skill.settings %}
+    <h3 class="meta-section-title">Other Settings</h3>
+    {% endif %}
     <div class="settings-list">
       {% for key, value in skill.settings.items() %}
       <div class="settings-entry">

@@ -128,3 +128,60 @@
   {% endif %}
 </div>
 {% endmacro %}
+
+{#- A settingsmeta field. Same .setting-node/.edit-form shape as render_node so
+    app.js edit/cancel toggles work unchanged. Saves via /set to settings.json. -#}
+{% macro render_meta_field(skill_id, field) %}
+{%- if field.input == "label" %}
+<p class="meta-label-text">{{ field.label }}</p>
+{%- else %}
+{%- set value = field.value %}
+{%- set select_type = "number" if (value is number and value is not boolean) else "string" %}
+<div class="setting-node" data-type="{{ field.input }}">
+  <div class="setting-row">
+    <div class="setting-label-group">
+      <span class="setting-key" title="{{ field.name }}">{{ field.label }}</span>
+    </div>
+    <div class="setting-actions">
+      <button type="button" class="icon-btn" data-action="edit" title="Edit">{{ icon("pencil") }}</button>
+    </div>
+  </div>
+  <div class="setting-value">
+    {%- if field.input == "checkbox" %}{{ "true" if value else "false" }}
+    {%- elif field.input == "password" %}{{ "••••••••" if value else "" }}
+    {%- elif field.input == "select" %}{% for opt in field.options if opt.value == value | string %}{{ opt.label }}{% else %}{{ value }}{% endfor %}
+    {%- else %}{{ value }}{% endif -%}
+  </div>
+  <form class="edit-form hidden" hx-post="/web/skills/{{ skill_id }}/set" hx-target="closest .skill-card" hx-swap="outerHTML">
+    <input type="hidden" name="path" value='{{ [field.name] | tojson }}' />
+    {% if field.input == "checkbox" %}
+    <input type="hidden" name="type" value="boolean" />
+    <input type="checkbox" name="value" value="true"{% if value %} checked{% endif %} />
+    {% elif field.input == "number" %}
+    <input type="hidden" name="type" value="number" />
+    <input type="number" step="any" name="value" value="{{ value }}" class="control" />
+    {% elif field.input == "select" %}
+    <input type="hidden" name="type" value="{{ select_type }}" />
+    <select name="value" class="control">
+      {%- set ns = namespace(found=false) %}
+      {%- for opt in field.options %}
+      {%- set is_selected = opt.value == value | string %}
+      {%- if is_selected %}{% set ns.found = true %}{% endif %}
+      <option value="{{ opt.value }}"{% if is_selected %} selected{% endif %}>{{ opt.label }}</option>
+      {%- endfor %}
+      {%- if not ns.found %}
+      <option value="{{ value }}" selected>{{ value }}</option>
+      {%- endif %}
+    </select>
+    {% else %}
+    <input type="hidden" name="type" value="string" />
+    <input type="{{ field.input }}" name="value" value="{{ value }}" class="control" autocomplete="off" />
+    {% endif %}
+    <div class="form-actions">
+      <button type="submit" class="icon-btn confirm-btn" title="Save">{{ icon("check") }}</button>
+      <button type="button" class="icon-btn cancel-btn" data-action="cancel" title="Cancel">{{ icon("x") }}</button>
+    </div>
+  </form>
+</div>
+{%- endif %}
+{% endmacro %}

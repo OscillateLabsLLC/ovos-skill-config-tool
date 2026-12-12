@@ -18,6 +18,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 import ovos_skill_config.main as core
+from ovos_skill_config.settingsmeta import build_form, load_settingsmeta
 
 router = APIRouter()
 
@@ -143,10 +144,13 @@ def _prepare_skill(skill_id: str, settings: Dict) -> Dict[str, Any]:
     """Build the template context for one skill card."""
     filtered = {k: v for k, v in settings.items() if k != FIRSTRUN_KEY}
     filtered = core.maybe_sort_settings(filtered)
+    meta = load_settingsmeta(core.safe_skill_dir(skill_id))
+    sections, extras = build_form(meta, filtered)
     info = get_skill_info(skill_id)
     return {
         "id": skill_id,
-        "settings": filtered,
+        "sections": sections,
+        "settings": extras,
         "name": info["name"],
         "author": info["author"],
         "count": len(filtered),

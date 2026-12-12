@@ -579,3 +579,120 @@ class TestStaticPassthrough:
         response = client.get("/vendor/htmx.min.js")
         assert response.status_code == 200
         assert "htmx" in response.text[:500]
+
+
+class TestSettingsMetaRendering:
+    """Schema-driven forms from settingsmeta.json next to settings.json (#5)."""
+
+    SKILL_ID = "skill-weather.author"
+    META = {
+        "skillMetadata": {
+            "sections": [
+                {
+                    "name": "Weather Account",
+                    "fields": [
+                        {"type": "label", "label": "Keys come from the provider"},
+                        {"name": "api_key", "type": "password", "label": "API Key"},
+                        {
+                            "name": "units",
+                            "type": "select",
+                            "label": "Measurement Units",
+                            "options": "Metric|metric;Imperial|imperial",
+                            "value": "metric",
+                        },
+                        {"name": "verbose", "type": "checkbox", "label": "Talk More"},
+                    ],
+                }
+            ]
+        }
+    }
+
+    def _make_skill(self, config_dir, settings, meta=None):
+        SkillSettings(self.SKILL_ID).replace_settings(settings)
+        skill_dir = config_dir / self.SKILL_ID
+        if meta is not None:
+            (skill_dir / "settingsmeta.json").write_text(json.dumps(meta))
+        return skill_dir
+
+    def test_meta_labels_sections_and_options_rendered(
+        self, mock_config_dir, auth_client
+    ):
+        self._make_skill(
+            mock_config_dir, {"units": "imperial", "api_key": "s3cret"}, self.META
+        )
+        html = auth_client.get("/").text
+        assert "Weather Account" in html
+        assert "Measurement Units" in html
+        assert "Talk More" in html
+        assert "Keys come from the provider" in html
+        assert '<option value="imperial" selected>Imperial</option>' in html
+        assert '<option value="metric">Metric</option>' in html
+        assert 'type="password"' in html
+        # The secret value is not shown in the read-only display
+        assert ">s3cret<" not in html
+
+    def test_no_meta_renders_raw_keys_unchanged(self, mock_config_dir, auth_client):
+        self._make_skill(mock_config_dir, {"units": "imperial", "verbose": True})
+        html = auth_client.get("/").text
+        assert '<span class="setting-key">units</span>' in html
+        assert '<span class="setting-key">verbose</span>' in html
+        assert "meta-section" not in html
+
+    def test_keys_missing_from_meta_still_editable(self, mock_config_dir, auth_client):
+        self._make_skill(
+            mock_config_dir, {"units": "metric", "legacy_flag": True}, self.META
+        )
+        html = auth_client.get("/").text
+        assert '<span class="setting-key">legacy_flag</span>' in html
+        # Raw edit/delete form for the extra key is still present
+        assert "value='[\"legacy_flag\"]'" in html
+        # ...and it sits outside the meta sections, not mislabelled as one
+        assert html.index("Other Settings") < html.index("legacy_flag")
+
+    def test_saving_meta_field_writes_only_settings_json(
+        self, mock_config_dir, auth_client
+    ):
+        skill_dir = self._make_skill(mock_config_dir, {"units": "metric"}, self.META)
+        meta_before = (skill_dir / "settingsmeta.json").read_bytes()
+        files_before = sorted(p.name for p in skill_dir.iterdir())
+
+        response = auth_client.post(
+            f"/web/skills/{self.SKILL_ID}/set",
+            data={"path": '["verbose"]', "type": "boolean", "value": "true"},
+        )
+        assert response.status_code == 200
+        assert SkillSettings(self.SKILL_ID).settings == {
+            "units": "metric",
+            "verbose": True,
+        }
+        assert (skill_dir / "settingsmeta.json").read_bytes() == meta_before
+        assert sorted(p.name for p in skill_dir.iterdir()) == files_before
+        # Response re-renders the card from the meta
+        assert "Talk More" in response.text
+
+    def test_unchecked_checkbox_saves_false(self, mock_config_dir, auth_client):
+        # Browsers omit an unchecked checkbox's value from the form body
+        self._make_skill(mock_config_dir, {"verbose": True}, self.META)
+        response = auth_client.post(
+            f"/web/skills/{self.SKILL_ID}/set",
+            data={"path": '["verbose"]', "type": "boolean"},
+        )
+        assert response.status_code == 200
+        assert SkillSettings(self.SKILL_ID).settings == {"verbose": False}
+
+
+class TestSettingsMetaPathSafety:
+    """The meta lookup must refuse skill ids that escape the config dir, as settings.json does."""
+
+    def test_traversal_id_cannot_read_a_meta_outside_the_config_dir(
+        self, mock_config_dir
+    ):
+        from ovos_skill_config import web
+
+        outside = mock_config_dir.parent / f"{mock_config_dir.name}-outside"
+        outside.mkdir()
+        (outside / "settingsmeta.json").write_text(
+            json.dumps({"skillMetadata": {"sections": []}})
+        )
+        with pytest.raises(ValueError, match="Invalid skill id"):
+            web._prepare_skill(f"../{outside.name}", {})
