@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/OscillateLabsLLC/ovos-skill-config-tool/compare/v1.1.0...v1.2.0) (2026-12-12)
+
+
+### Features
+
+* render skill settings from settingsmeta when available ([d016f37](https://github.com/OscillateLabsLLC/ovos-skill-config-tool/commit/d016f37d1ad57868221a320dddd7807fad5f89a8))
+* render skill settings from settingsmeta when available ([247a65b](https://github.com/OscillateLabsLLC/ovos-skill-config-tool/commit/247a65b2e7dac6bb34c26cfbb0e149b067336eba)), closes [#5](https://github.com/OscillateLabsLLC/ovos-skill-config-tool/issues/5)
+
+
+### Bug Fixes
+
+* check the skill id before reading its settingsmeta ([14fcce9](https://github.com/OscillateLabsLLC/ovos-skill-config-tool/commit/14fcce94a860bf3731b8d4d4010599d436beb66f))
+
 ## [1.1.0](https://github.com/OscillateLabsLLC/ovos-skill-config-tool/compare/v1.0.4...v1.1.0) (2026-11-09)
 
 
