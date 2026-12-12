@@ -600,3 +600,23 @@ body.hide-empty .skill-card[data-empty="true"] {
     padding-right: 1rem;
   }
 }
+
+/* settingsmeta-driven sections (issue #5) */
+.meta-section {
+  margin-bottom: 1rem;
+}
+
+.meta-section-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: hsl(var(--muted-foreground));
+  margin: 0.5rem 0;
+}
+
+.meta-label-text {
+  font-size: 0.8125rem;
+  color: hsl(var(--muted-foreground));
+  margin: 0.25rem 0 0.5rem;
+}
