@@ -4,7 +4,7 @@ import secrets
 import sys
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -109,6 +109,21 @@ def get_config_dir() -> Path:
     return Path(config_folder) / base_folder / "skills"
 
 
+def safe_skill_dir(skill_id: str, config_dir: Optional[Path] = None) -> Path:
+    """Resolve a skill's settings folder, refusing ids that escape the config dir."""
+    if (
+        not skill_id
+        or skill_id in (".", "..")
+        or skill_id != os.path.basename(skill_id)
+    ):
+        raise ValueError(f"Invalid skill id: {skill_id!r}")
+    root = os.path.realpath(str(config_dir or get_config_dir()))
+    resolved = os.path.realpath(os.path.join(root, skill_id))
+    if not resolved.startswith(root + os.sep):
+        raise ValueError(f"Invalid skill id: {skill_id!r}")
+    return Path(resolved)
+
+
 class SkillSettings:
     """Wrapper class for skill settings using json_database."""
 
@@ -120,18 +135,7 @@ class SkillSettings:
         self._init_db()
 
     def _safe_settings_path(self, skill_id: str) -> Path:
-        """Resolve the settings path, refusing ids that escape the config dir."""
-        if (
-            not skill_id
-            or skill_id in (".", "..")
-            or skill_id != os.path.basename(skill_id)
-        ):
-            raise ValueError(f"Invalid skill id: {skill_id!r}")
-        root = os.path.realpath(str(self.config_dir))
-        resolved = os.path.realpath(os.path.join(root, skill_id, "settings.json"))
-        if not resolved.startswith(root + os.sep):
-            raise ValueError(f"Invalid skill id: {skill_id!r}")
-        return Path(resolved)
+        return safe_skill_dir(skill_id, self.config_dir) / "settings.json"
 
     def _init_db(self):
         """Initialize the JsonStorage database, ensuring it contains valid JSON."""

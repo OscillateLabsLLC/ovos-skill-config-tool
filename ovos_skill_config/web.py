@@ -144,7 +144,7 @@ def _prepare_skill(skill_id: str, settings: Dict) -> Dict[str, Any]:
     """Build the template context for one skill card."""
     filtered = {k: v for k, v in settings.items() if k != FIRSTRUN_KEY}
     filtered = core.maybe_sort_settings(filtered)
-    meta = load_settingsmeta(core.get_config_dir() / skill_id)
+    meta = load_settingsmeta(core.safe_skill_dir(skill_id))
     sections, extras = build_form(meta, filtered)
     info = get_skill_info(skill_id)
     return {

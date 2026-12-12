@@ -679,3 +679,20 @@ class TestSettingsMetaRendering:
         )
         assert response.status_code == 200
         assert SkillSettings(self.SKILL_ID).settings == {"verbose": False}
+
+
+class TestSettingsMetaPathSafety:
+    """The meta lookup must refuse skill ids that escape the config dir, as settings.json does."""
+
+    def test_traversal_id_cannot_read_a_meta_outside_the_config_dir(
+        self, mock_config_dir
+    ):
+        from ovos_skill_config import web
+
+        outside = mock_config_dir.parent / f"{mock_config_dir.name}-outside"
+        outside.mkdir()
+        (outside / "settingsmeta.json").write_text(
+            json.dumps({"skillMetadata": {"sections": []}})
+        )
+        with pytest.raises(ValueError, match="Invalid skill id"):
+            web._prepare_skill(f"../{outside.name}", {})
